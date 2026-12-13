@@ -1,0 +1,16 @@
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Python
+__pycache__/
+*.pyc
+
+# Firmware images (download them, don't commit them)
+*.bin
+
+# Measurement videos (large)
+*.mp4
+*.mov
