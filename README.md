@@ -19,7 +19,9 @@ the touch pin has been touched. Only phones on the MAC allow-list are let in.
 
 ```
 src/
-  main.py        server: access point, TCP loop, HTTP routing, API
+  main.py        runs on boot: starts Wi-Fi, then the server
+  wifi.py        access point (WPA2) - ESP32 only
+  server.py      TCP server loop, HTTP parsing, routing (also runs on a laptop)
   config.py      team number, Wi-Fi password, pins, MAC allow-list
   www/
     index.html   dashboard served to the phones
@@ -40,7 +42,7 @@ docs/
    (Thonny: right-click → *Upload to /*), or with mpremote:
    ```
    cd src
-   mpremote cp config.py main.py :
+   mpremote cp config.py main.py wifi.py server.py :
    mpremote mkdir :www
    mpremote cp www/index.html :www/index.html
    ```
@@ -49,6 +51,17 @@ docs/
    (iPhone: *Private Wi-Fi Address → Off*; Android: *Use device MAC*), join
    `CN-TeamNN`, and open `http://192.168.4.1/`.
 6. **From the laptop**, join the same network and run `sh tests/curl_tests.sh`.
+
+## Run the server on a laptop (no board needed)
+
+`server.py` runs under normal Python, so the HTTP/TCP part can be tested before flashing:
+
+```
+cd src
+python server.py            # listens on http://localhost:8080
+curl -i http://localhost:8080/
+curl -i http://localhost:8080/nothing-here
+```
 
 ## API
 
