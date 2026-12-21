@@ -1,23 +1,202 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ESP32 Controller</title>
-  <style>
-    body { font-family: system-ui, sans-serif; margin: 0; padding: 24px;
-           background: #f4f5f7; color: #222; text-align: center; }
-    .card { background: #fff; border-radius: 12px; padding: 24px;
-            max-width: 420px; margin: 40px auto;
-            box-shadow: 0 2px 8px rgba(0,0,0,.08); }
-    h1 { font-size: 1.4rem; margin-top: 0; }
-  </style>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ESP32 Controller</title>
+    <style>
+        :root {
+          --bg: #f3f5f4;
+          --card: #ffffff;
+          --ink: #17211d;
+          --muted: #5d6b65;
+          --line: #d5ddd9;
+          --on: #1f9d63;
+          --off: #8a948f;
+          --danger: #c0392b;
+        }
+        @media (prefers-color-scheme: dark) {
+          :root {
+            --bg: #121815;
+            --card: #1b2420;
+            --ink: #e8efeb;
+            --muted: #9aa8a1;
+            --line: #2c3a34;
+            --on: #3fc387;
+            --off: #6c7872;
+            --danger: #e5776a;
+          }
+        }
+        * { box-sizing: border-box; }
+        body {
+          margin: 0; padding: 16px; background: var(--bg); color: var(--ink);
+          font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+          max-width: 520px; margin-inline: auto;
+        }
+        h1 { font-size: 1.25rem; margin: 4px 0 2px; }
+        .sub { color: var(--muted); font-size: .85rem; margin-bottom: 16px; }
+        section {
+          background: var(--card); border: 1px solid var(--line);
+          border-radius: 10px; padding: 16px; margin-bottom: 14px;
+        }
+        h2 { font-size: .95rem; margin: 0 0 12px; font-weight: 600; }
+
+        .led-row { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+        .dot { width: 18px; height: 18px; border-radius: 50%; background: var(--off); transition: background .15s; }
+        .dot.on { background: var(--on); box-shadow: 0 0 10px var(--on); }
+        #ledText { font-size: 1.1rem; font-weight: 600; }
+
+        .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        button {
+          font: inherit; font-weight: 600; padding: 16px 8px; border-radius: 8px;
+          border: 2px solid var(--ink); background: transparent; color: var(--ink);
+          cursor: pointer; touch-action: manipulation;
+        }
+        button.primary { background: var(--on); border-color: var(--on); color: #fff; }
+        button:active { transform: scale(.97); }
+        button:focus-visible { outline: 3px solid var(--on); outline-offset: 2px; }
+
+        .count { font-size: 3rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+        .count-label { color: var(--muted); font-size: .85rem; margin-top: 4px; }
+
+        table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+        th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+        th { color: var(--muted); font-weight: 600; }
+        td.mac { font-family: ui-monospace, Menlo, Consolas, monospace; }
+        .yes { color: var(--on); font-weight: 600; }
+        .no { color: var(--danger); font-weight: 600; }
+        .wrap { overflow-x: auto; }
+
+        #status { font-size: .8rem; color: var(--muted); }
+        #status.err { color: var(--danger); }
+    </style>
 </head>
 <body>
-  <div class="card">
-    <h1>Hello from the ESP32</h1>
-    <p>You are connected to the team's access point.</p>
-    <p>The dashboard (LED switch, touch counter, device list) comes next.</p>
-  </div>
+<h1>ESP32 Controller</h1>
+<div class="sub" id="status">Connecting…</div>
+
+<section>
+    <h2>LED</h2>
+    <div class="led-row">
+        <div class="dot" id="dot"></div>
+        <div id="ledText">–</div>
+    </div>
+    <div class="btns">
+        <button class="primary" id="btnOn">Power ON</button>
+        <button id="btnOff">Power OFF</button>
+    </div>
+</section>
+
+<section>
+    <h2>Touch counter</h2>
+    <div class="count" id="touches">0</div>
+    <div class="count-label">touches since the board started</div>
+</section>
+
+<section>
+    <h2>Connected devices</h2>
+    <div class="wrap">
+        <table>
+            <thead><tr><th>MAC</th><th>IP</th><th>Allowed</th></tr></thead>
+            <tbody id="clients"><tr><td colspan="3">Loading…</td></tr></tbody>
+        </table>
+    </div>
+</section>
+
+<script>
+    var POLL_MS = 400;          // status polling interval (keeps all phones in sync)
+    var CLIENTS_MS = 2000;      // device list changes slowly
+    var busy = false;           // avoid overlapping requests on the small server
+
+    var $ = function (id) { return document.getElementById(id); };
+
+    function setStatus(text, isErr) {
+      var el = $("status");
+      el.textContent = text;
+      el.className = isErr ? "err" : "";
+    }
+
+    function showStatus(s) {
+      var on = s.led === "on";
+      $("dot").className = "dot" + (on ? " on" : "");
+      $("ledText").textContent = on ? "LED is on" : "LED is off";
+      $("touches").textContent = s.touches;
+    }
+
+    // GET /api/status, also measures round-trip time (useful for the latency metric)
+    function pollStatus() {
+      if (busy) return;
+      busy = true;
+      var t0 = performance.now();
+      fetch("/api/status", { cache: "no-store" })
+        .then(function (r) {
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          return r.json();
+        })
+        .then(function (s) {
+          var rtt = Math.round(performance.now() - t0);
+          showStatus(s);
+          setStatus("Live · round trip " + rtt + " ms", false);
+        })
+        .catch(function (e) { setStatus("No connection (" + e.message + ")", true); })
+        .finally(function () { busy = false; });
+    }
+
+    function setLed(state) {
+      fetch("/api/led", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ state: state })
+      })
+        .then(function (r) {
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          return r.json();
+        })
+        .then(function (d) { showStatus({ led: d.led, touches: $("touches").textContent }); pollStatus(); })
+        .catch(function (e) { setStatus("Could not switch LED (" + e.message + ")", true); });
+    }
+
+    function pollClients() {
+      fetch("/api/clients", { cache: "no-store" })
+        .then(function (r) {
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          return r.json();
+        })
+        .then(function (list) {
+          var body = $("clients");
+          body.textContent = "";
+          if (!list.length) {
+            body.innerHTML = '<tr><td colspan="3">No devices</td></tr>';
+            return;
+          }
+          list.forEach(function (c) {
+            var tr = document.createElement("tr");
+            var cells = [c.mac, c.ip, c.allowed ? "yes" : "no"];
+            cells.forEach(function (text, i) {
+              var td = document.createElement("td");
+              td.textContent = text;           // textContent: no HTML injection
+              if (i === 0) td.className = "mac";
+              if (i === 2) td.className = c.allowed ? "yes" : "no";
+              tr.appendChild(td);
+            });
+            body.appendChild(tr);
+          });
+        })
+        .catch(function () {
+          var body = $("clients");
+          if (body.textContent.indexOf("Loading") !== -1) {
+            body.innerHTML = '<tr><td colspan="3">Device list not available</td></tr>';
+          }
+        });
+    }
+
+    $("btnOn").addEventListener("click", function () { setLed("on"); });
+    $("btnOff").addEventListener("click", function () { setLed("off"); });
+
+    pollStatus();
+    pollClients();
+    setInterval(pollStatus, POLL_MS);
+    setInterval(pollClients, CLIENTS_MS);
+</script>
 </body>
 </html>
