@@ -1,7 +1,3 @@
-# wifi.py - Network and link layer (ESP32 only)
-#
-# Starts the WPA2 access point. The ESP32's built-in DHCP server then
-# gives each phone an address in 192.168.4.x; the board itself is 192.168.4.1.
 
 import time
 import network

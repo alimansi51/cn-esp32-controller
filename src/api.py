@@ -4,18 +4,17 @@ from machine import Pin, TouchPad
 
 import config
 
-# LED
-led = Pin(config.LED_PIN, Pin.OUT)      # GPIO 2
+led = Pin(config.LED_PIN, Pin.OUT)      
 led.value(0)
 
-#  Touch
-_pad = TouchPad(Pin(config.TOUCH_PIN))  # GPIO 4 + jumper wire
 
-THRESHOLD = 0.30      # touch = reading moves >30% away from the baseline
-RELEASE = 0.15        # must come back within 15% before the next touch counts
+_pad = TouchPad(Pin(config.TOUCH_PIN))  
+
+THRESHOLD = 0.30      
+RELEASE = 0.15        
 DEBOUNCE_MS = 50
 
-touches = 0           # touches since boot
+touches = 0           
 _touched = False
 _last_change = 0
 
