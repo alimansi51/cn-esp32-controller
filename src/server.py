@@ -1,4 +1,5 @@
-
+# server.py - Transport + application layer: TCP server, HTTP parsing, routing,
+# access control and request logging. Runs on the ESP32 and on a laptop (port 8080).
 
 import socket
 import sys
