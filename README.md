@@ -24,12 +24,15 @@ src/
   server.py      TCP server loop, HTTP parsing, routing (also runs on a laptop)
   config.py      team number, Wi-Fi password, pins, MAC allow-list
   access.py      MAC lookup, access control and client monitoring
+  api.py         LED, touch counter, /api/status and /api/led
   www/
     index.html   dashboard served to the phones
 tests/
   curl_tests.sh  the TA's demo requests + latency measurement
+  test_access.py access-control test with simulated stations (laptop)
 docs/
   metrics.md     raw performance measurements
+  test-log.md    board test log: 2 phones + laptop, disconnects
 ```
 
 ## Setup
@@ -43,13 +46,13 @@ docs/
    (Thonny: right-click → *Upload to /*), or with mpremote:
    ```
    cd src
-   mpremote cp config.py main.py wifi.py server.py access.py :
+   mpremote cp config.py main.py wifi.py server.py access.py api.py :
    mpremote mkdir :www
    mpremote cp www/index.html :www/index.html
    ```
 4. **Reset the board.** The serial console prints the access point's details.
-5. **On each phone**, turn off the private/random Wi-Fi address for this network
-   (iPhone: *Private Wi-Fi Address → Off*; Android: *Use device MAC*), join
+5. **On each phone**, turn off the random Wi-Fi address for this network
+   (iPhone: *Private Wi-Fi Address → Off* or *Fixed*; Android: *Use device MAC*), join
    `CN-Team15`, and open `http://192.168.4.1/`.
 6. **From the laptop**, join the same network and run `sh tests/curl_tests.sh`.
 
@@ -204,6 +207,7 @@ of connected devices to authorized clients.
    a device can connect to the Wi-Fi network.
 6. Devices without a discoverable IP-to-MAC mapping
    are denied access.
+
 ## Performance
 
 ### Latency
