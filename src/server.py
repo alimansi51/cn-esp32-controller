@@ -140,6 +140,7 @@ def handle_client(conn, client_addr):
         log("-", client, "-", "-", 400)
         return
 
+    # MAC access control
     client["mac"] = access.get_mac(client["ip"])
 
     if not access.is_allowed(client["mac"]):
@@ -172,7 +173,7 @@ def handle_client(conn, client_addr):
 
         return
 
-    
+    # Process authorized requests
     status, body, content_type = dispatch(request, client)
     send_response(conn, status, body, content_type)
     log("ALLOW", client, request["method"],

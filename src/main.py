@@ -1,4 +1,4 @@
-
+# main.py - runs automatically when the ESP32 boots
 
 import config
 import server
